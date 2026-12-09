@@ -1,0 +1,36 @@
+name: mirror
+
+on:
+  push:
+    branches: ['**']
+    tags: ['**']
+  delete:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: mirror
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    if: github.repository == 'sarkaramrit1993/tracing-infra-in-action'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Push every branch and tag to Distributed-Tracing-Infra-at-Scale
+        env:
+          SSH_KEY: ${{ secrets.MIRROR_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/mirror
+          chmod 600 ~/.ssh/mirror
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > ~/.ssh/known_hosts
+          git clone --bare "https://github.com/${GITHUB_REPOSITORY}.git" src
+          cd src
+          GIT_SSH_COMMAND='ssh -i ~/.ssh/mirror -o IdentitiesOnly=yes' \
+            git push --prune git@github.com:sarkaramrit1993/Distributed-Tracing-Infra-at-Scale.git \
+              '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
