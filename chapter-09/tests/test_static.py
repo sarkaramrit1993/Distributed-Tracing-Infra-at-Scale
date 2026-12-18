@@ -197,6 +197,7 @@ def test_listing_9_1_connectors_sit_before_the_sampler():
             "dimensions: - name: http.route",
             "exemplars: enabled: true",
             "service_graph: store: ttl: 2s max_items: 1000",
+            "virtual_node_peer_attributes: [peer.service, db.name, db.system, server.address]",
             "forward: {}",
             "traces/in: receivers: [otlp] processors: [memory_limiter] "
             "exporters: [span_metrics/pre, service_graph, forward]",
@@ -646,6 +647,20 @@ def test_compose_mounts_the_rule_files_into_prometheus():
     prometheus = yaml.safe_load(read("prometheus.yml"))
     assert prometheus["rule_files"] == ["rules/*.yml"], \
         "the rule_files glob must match the mount point"
+
+
+@test
+def test_http_spans_use_the_stable_conventions():
+    """Without the opt-in, requests and Flask emit the pre-stable names
+    (http.url, no server.address), and a lost agent call cannot be named."""
+    services = yaml.safe_load(read("docker-compose.yml"))["services"]
+    for name in ("agent", "checkout-service"):
+        opt_in = services[name]["environment"].get("OTEL_SEMCONV_STABILITY_OPT_IN", "")
+        assert "http" in [s.strip() for s in opt_in.split(",")], \
+            f"{name} emits the pre-stable HTTP attribute names"
+    agent_opt_in = services["agent"]["environment"]["OTEL_SEMCONV_STABILITY_OPT_IN"]
+    assert "gen_ai_latest_experimental" in agent_opt_in, \
+        "the agent lost its GenAI opt-in"
 
 
 @test
